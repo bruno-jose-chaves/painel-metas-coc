@@ -156,9 +156,12 @@ export default function Configuracao({ admin }: { admin: boolean }) {
         await chamarAdmin({ acao: "trocar_email", email: original, email_novo: rascunho.email });
       }
       const alvo = rascunho.email || original;
-      const { error } = await supabase.from("usuarios_autorizados")
-        .update({ nome: rascunho.nome || null, papel: rascunho.papel }).eq("email", alvo);
+      // Sem permissão, o banco não dá erro: só não altera nenhuma linha. Por
+      // isso a conferência é pelo que voltou, não só pelo erro.
+      const { data: mudou, error } = await supabase.from("usuarios_autorizados")
+        .update({ nome: rascunho.nome || null, papel: rascunho.papel }).eq("email", alvo).select("email");
       if (error) throw new Error(error.message);
+      if (!mudou?.length) throw new Error("Nada foi alterado: o usuário não foi encontrado ou falta permissão.");
       if (rascunho.senha) await chamarAdmin({ acao: "senha", email: alvo, senha: rascunho.senha });
       setEditando(null);
       setRascunho({ email: "", nome: "", papel: "leitor", senha: "" });
@@ -184,13 +187,19 @@ export default function Configuracao({ admin }: { admin: boolean }) {
     if (error) alert(error.message); else carregar();
   }
   async function recusar(email: string) {
-    const { error } = await supabase.from("solicitacoes_acesso")
-      .update({ situacao: "recusada", respondida_em: new Date().toISOString() }).eq("email", email);
-    if (error) alert(error.message); else carregar();
+    const { data: mudou, error } = await supabase.from("solicitacoes_acesso")
+      .update({ situacao: "recusada", respondida_em: new Date().toISOString() }).eq("email", email).select("email");
+    if (error) alert(error.message);
+    else if (!mudou?.length) alert("O pedido não foi recusado: ele não foi encontrado ou falta permissão.");
+    else carregar();
   }
   async function remover(email: string) {
     if (!confirm(`Remover o acesso de ${email}?`)) return;
-    await supabase.from("usuarios_autorizados").delete().eq("email", email);
+    // Antes o resultado era ignorado: a tela recarregava e parecia que tinha
+    // dado certo mesmo quando a pessoa continuava com acesso.
+    const { data: saiu, error } = await supabase.from("usuarios_autorizados").delete().eq("email", email).select("email");
+    if (error) alert("O acesso não foi removido: " + error.message);
+    else if (!saiu?.length) alert("O acesso não foi removido: o usuário não foi encontrado ou falta permissão.");
     carregar();
   }
   const st = (s: string) => status.find((x) => x.servico === s);

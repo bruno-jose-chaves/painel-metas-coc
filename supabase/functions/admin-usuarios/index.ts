@@ -58,7 +58,10 @@ Deno.serve(async (req) => {
       if (senha.length < 8) return Response.json({ erro: "senha curta" }, { status: 400, headers: cors });
       const existente = await acharUsuario(email);
       if (existente) {
-        await admin.auth.admin.updateUserById(existente.id, { password: senha, email_confirm: true });
+        // Antes o erro daqui era ignorado: a conta antiga ficava com a senha
+        // velha e a tela dizia que tinha dado certo.
+        const { error } = await admin.auth.admin.updateUserById(existente.id, { password: senha, email_confirm: true });
+        if (error) throw new Error("conta existente, senha não trocada: " + error.message);
       } else {
         const { error } = await admin.auth.admin.createUser({ email, password: senha, email_confirm: true });
         if (error) throw new Error(error.message);
@@ -66,9 +69,9 @@ Deno.serve(async (req) => {
       const { error: e2 } = await admin.from("usuarios_autorizados")
         .upsert({ email, nome, papel }, { onConflict: "email" });
       if (e2) throw new Error(e2.message);
-      await admin.from("solicitacoes_acesso")
+      const { error: e3 } = await admin.from("solicitacoes_acesso")
         .update({ situacao: "aprovada", respondida_em: new Date().toISOString() }).eq("email", email);
-      return Response.json({ ok: true, criado: !existente }, { headers: cors });
+      return Response.json({ ok: true, criado: !existente, aviso: e3 ? "pedido de acesso não marcado como aprovado: " + e3.message : null }, { headers: cors });
     }
 
     if (acao === "senha") {
@@ -88,9 +91,10 @@ Deno.serve(async (req) => {
         const { error } = await admin.auth.admin.updateUserById(u.id, { email: novo, email_confirm: true });
         if (error) throw new Error(error.message);
       }
-      const { error: e2 } = await admin.from("usuarios_autorizados")
-        .update({ email: novo }).eq("email", email);
+      const { data: mudou, error: e2 } = await admin.from("usuarios_autorizados")
+        .update({ email: novo }).eq("email", email).select("email");
       if (e2) throw new Error(e2.message);
+      if (!mudou?.length) throw new Error("e-mail antigo não está na lista de acesso");
       return Response.json({ ok: true, conta_movida: !!u }, { headers: cors });
     }
 
