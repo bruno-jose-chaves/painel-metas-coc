@@ -158,6 +158,11 @@ export const AREAS: Area[] = [
                  "Semana a semana", "A curva de cada um", "O quadro de horário",
                  "Quanto o cliente espera por cada um", "O que cada um vende",
                  "Quanto cada um ganhou", "Por que cada um perde"] },
+      { id: "bonus", codigo: 370, nome: "Bônus por meta", soAdmin: true,
+        oque: "Quanto cada campanha já paga de bônus por meta e quanto cabe a cada pessoa nos bolos A e B.",
+        termos: ["bônus", "bonus", "premiação", "premiacao", "bolo a", "bolo b", "meta 1", "meta 2", "meta 3",
+                 "quanto o time ganha", "gratificação", "divisão do bônus"],
+        blocos: ["Quanto cada campanha já paga", "Quanto cabe a cada pessoa"] },
     ],
   },
   {

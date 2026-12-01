@@ -8,6 +8,7 @@ import Agente from "@/components/telas/Agente";
 import Atendimento from "@/components/telas/Atendimento";
 import Qualidade from "@/components/telas/Qualidade";
 import Performance from "@/components/telas/Performance";
+import Bonus from "@/components/telas/Bonus";
 
 // Time e Lançamentos respondem à mesma pergunta por ângulos diferentes: quem
 // está entregando, e o que exatamente foi vendido.
@@ -25,6 +26,7 @@ function Tela({ admin, papel }: { admin: boolean; papel: Papel }) {
       {aba === "qualidade" && <Qualidade />}
       {aba === "atendimento" && <Atendimento />}
       {aba === "performance" && admin && <Performance />}
+      {aba === "bonus" && admin && <Bonus />}
     </>
   );
 }

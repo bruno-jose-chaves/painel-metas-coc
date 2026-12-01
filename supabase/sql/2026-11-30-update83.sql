@@ -1,0 +1,12 @@
+-- Update 83: bônus por meta (Premiações 2026, modelo v3). Aplicado em 30/11/2026
+-- pela migração update83_bonus_por_meta.
+--
+-- premiacao_pessoas (nome, area, contrato clt|mei, comercial, ativo): quem entra
+-- na divisão. Começou com o time de maio/2026 (12 pessoas: 9 CLT, 3 MEI).
+-- Leitura e escrita só para a diretoria.
+--
+-- painel_bonus_metas(): por campanha com meta, o faturamento, a meta batida,
+-- o bônus (Meta 1 0,5% · Meta 2 1% · Meta 3 2,5% do faturamento), Bolo A (70%,
+-- por peso: CLT 1, MEI 0,5), Bolo B (30%, comerciais CLT em partes iguais),
+-- quanto falta para o próximo degrau e quanto ele pagaria. Só diretoria.
+-- Corpo no banco: select pg_get_functiondef('public.painel_bonus_metas'::regproc);
