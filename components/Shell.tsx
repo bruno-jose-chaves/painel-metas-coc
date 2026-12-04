@@ -98,6 +98,21 @@ export default function Shell({ children }: { children: (ctx: { admin: boolean; 
   }, [router]);
 
   useEffect(() => { setMenu(false); limparFalhas(); }, [path]);
+
+  // Modo compacto: esconde os textos que explicam cada quadro. Eles ajudam na
+  // primeira semana e empurram o número para baixo no uso diário. A escolha
+  // fica guardada neste navegador.
+  const [compacto, setCompacto] = useState(false);
+  useEffect(() => {
+    try { setCompacto(localStorage.getItem("painel:compacto") === "1"); } catch { /* navegador sem armazenamento */ }
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.compacto = compacto ? "1" : "0";
+  }, [compacto]);
+  const alternarCompacto = () => setCompacto((v) => {
+    try { localStorage.setItem("painel:compacto", v ? "0" : "1"); } catch { /* sem armazenamento */ }
+    return !v;
+  });
   const falhas = useFalhas();
 
   const sair = async () => { await supabase.auth.signOut(); router.replace("/login/"); };
@@ -132,12 +147,17 @@ export default function Shell({ children }: { children: (ctx: { admin: boolean; 
               <small>{m.oque}</small>
             </a>
           ))}
+          <button className="sair-gaveta" onClick={alternarCompacto}>{compacto ? "Mostrar textos" : "Esconder textos"}</button>
           <button className="sair-gaveta" onClick={sair}>Sair</button>
         </nav>
         {/* Era um "?" e ninguém entendia o que havia atrás. Agora diz o que é.
             Fica ao lado da estrela: um é o que fazer hoje, o outro é onde olhar. */}
         <Busca papel={papel} />
         <a className="como-usar" href="/guia/" title="Por onde começar no painel">Como usar</a>
+        <button className="como-usar so-largo" onClick={alternarCompacto} aria-pressed={compacto}
+          title={compacto ? "Mostrar os textos que explicam cada quadro" : "Esconder os textos que explicam cada quadro"}>
+          {compacto ? "Mostrar textos" : "Esconder textos"}
+        </button>
         <Insights />
         <button className="sair" onClick={sair}>Sair</button>
       </div></header>

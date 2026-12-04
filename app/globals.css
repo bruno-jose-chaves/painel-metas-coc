@@ -1684,3 +1684,8 @@ main .rolar { scroll-margin-top: 112px; }
 
 /* Linha escolhida numa tabela que controla outra logo abaixo. */
 .tabela tr.selecionada td { background: var(--lima-suave); }
+
+/* Modo compacto: some o texto de apoio de cada quadro; o Ⓘ continua. */
+html[data-compacto="1"] main .nota { display: none; }
+button.como-usar { font: inherit; cursor: pointer; }
+@media (max-width: 880px) { .topo .so-largo { display: none; } }
