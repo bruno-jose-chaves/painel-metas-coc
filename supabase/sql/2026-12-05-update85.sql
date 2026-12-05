@@ -1,0 +1,20 @@
+-- Update 85: avisos e resumos no WhatsApp. Aplicado em 05/12/2026.
+--
+-- alertar_fontes_fora(): só avisa quando a fonte está fora há pelo menos 20
+-- minutos além do limite dela (atraso_min >= limite_min + 20). Atraso de um
+-- minuto deixa de gerar "caiu" e "voltou".
+--
+-- resumo_do_dia(): ganhou o bloco "Por vendedor" (matrículas e faturamento do
+-- dia e da semana de cada vendedor), logo depois de "O dia". O resumo vai só
+-- para o número da diretoria em privado.resumo_entrega.
+--
+-- privado.resumo_vendedores (vendedor, telefone, ativo): quem recebe o resumo
+-- próprio. João (5547991499974) e Márcia (5547988924183), criados desligados.
+-- resumo_do_vendedor(vendedor, dia): o resumo no formato de sempre com as
+-- vendas só daquele vendedor; campanhas do time sem nome de ninguém.
+-- enviar_resumo_vendedores(p_so_teste): envia para quem está ativo. Rotina
+-- pg_cron 'resumo-vendedores' às 23:02 UTC (20:02 em Brasília), logo depois do
+-- resumo da diretoria. Para ligar:
+--   update privado.resumo_vendedores set ativo = true;
+--
+-- Corpos no banco: pg_get_functiondef de cada função acima.
