@@ -1,6 +1,12 @@
 // Porta de entrada das conversas com cliente.
 // Entende o formato do Pigeon Post (eventType + content) e, para qualquer outro
 // formato, cai no reconhecimento genérico. O corpo bruto é sempre guardado.
+//
+// O Pigeon desliga o webhook sozinho quando recebe erro. Isso aconteceu em
+// 05/10, 28/10 e 23/11 (2, 6 e 16 dias sem evento) e a causa nunca ficou
+// registrada. Agora toda falha nossa vai para public.webhook_falhas com o corpo
+// inteiro, o Pigeon recebe 200 e o evento é regravado na próxima chamada que der
+// certo. Só chave errada continua respondendo 401.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -14,10 +20,10 @@ function normTel(t: unknown) {
   if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
   if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
   if (d.length === 10 && "6789".includes(d[2])) d = d.slice(0, 2) + "9" + d.slice(2);
-  // Telefone brasileiro normalizado tem 10 ou 11 digitos, e so. O limite
-  // frouxo de ">= 10" deixava passar o numero de protocolo da sessao do Pigeon
-  // ("2026101900068", 13 digitos), que ficou gravado como telefone em 2.395
-  // eventos e quebrou em silencio todo cruzamento de conversa com o CRM.
+  // Telefone brasileiro normalizado tem 10 ou 11 dígitos, e só. O limite frouxo
+  // de ">= 10" deixava passar o número de protocolo da sessão do Pigeon
+  // ("2026101900068", 13 dígitos), que ficou gravado como telefone em 2.395
+  // eventos e quebrou em silêncio todo cruzamento de conversa com o CRM.
   return d.length === 10 || d.length === 11 ? d : null;
 }
 
@@ -64,16 +70,11 @@ function lerPigeon(c: any, origem: string): Linha | null {
     ?? det.to ?? det.from
     ?? d.contact?.phone ?? d.contact?.number
     // O evento de etiqueta traz o telefone em "phonenumber", com o país
-    // separado por barra vertical: "+55|4799293372". A busca genérica não
-    // achava essa chave, e por isso 774 eventos de etiqueta ficaram sem
-    // telefone e invisíveis para o painel.
+    // separado por barra vertical: "+55|4799293372".
     ?? d.phonenumber
-    // O evento de sessão traz o telefone do contato aqui. Sem esta linha a
-    // busca larga achava "number", que no Pigeon é o número de protocolo da
-    // sessão, e 2.395 eventos ficaram com o protocolo gravado como telefone.
-    // Isso quebrou em silêncio todo cruzamento de conversa com o CRM.
+    // O evento de sessão traz o telefone do contato aqui. "number", no Pigeon,
+    // é o número de protocolo da sessão e fica fora da busca larga.
     ?? d.contactDetails?.phonenumber
-    // "number" ficou fora da busca larga pelo mesmo motivo.
     ?? achar(c, ["phone", "whatsapp", "telefone", "celular", "phonenumber"]);
 
   return {
@@ -85,8 +86,6 @@ function lerPigeon(c: any, origem: string): Linha | null {
     telefone_norm: normTel(tel),
     nome: texto(d.contact?.name ?? d.name ?? d.session?.contact?.name),
     canal: texto(d.channelId ?? d.channel?.name ?? d.channel?.id ?? d.session?.channelId),
-    // Para mensagem, o sentido vem do próprio evento, que é inequívoco.
-    // O campo direction do Pigeon fica guardado no corpo bruto.
     direcao: mensagem ? (ENVIADA.has(tipo) ? "saida" : "entrada") : texto(d.direction),
     atendente: texto(d.userId ?? d.user?.id ?? d.assignedUserId ?? d.session?.userId),
     ocorrido_em: quandoIso(d.timestamp ?? d.createdAt ?? d.finishedAt ?? c.date),
@@ -105,8 +104,6 @@ function lerGenerico(c: any, origem: string): Linha {
     telefone_norm: normTel(
       c?.content?.contactDetails?.phonenumber
         ?? c?.contactDetails?.phonenumber
-        // "number" ficou fora da busca larga de proposito: no Pigeon esse campo
-        // e o numero de protocolo da sessao, e vinha antes do telefone de verdade.
         ?? achar(c, ["telefone", "phone", "whatsapp", "from", "to", "celular", "phonenumber"]),
     ),
     nome: texto(achar(c, ["nome", "name", "contact_name", "pushname"])),
@@ -122,6 +119,37 @@ function mapear(c: unknown, origem: string): Linha {
   return lerPigeon(c, origem) ?? lerGenerico(c, origem);
 }
 
+async function sha256(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+async function registrarFalha(f: Record<string, unknown>) {
+  const { error } = await db.from("webhook_falhas").insert(f);
+  return !error;
+}
+
+// Regrava o que ficou pendente. Roda depois de cada chamada que deu certo, então
+// a fila esvazia sozinha assim que o banco volta. Evento que chegou quando a
+// chave não pôde ser conferida só entra se o hash bater com a chave certa.
+async function esvaziarPendentes(esperadaHash: string) {
+  const { data: pend } = await db.from("webhook_falhas")
+    .select("id, origem, etapa, corpo, chave_hash")
+    .eq("situacao", "pendente").order("id").limit(50);
+  for (const p of pend ?? []) {
+    if (p.chave_hash && p.chave_hash !== esperadaHash) {
+      await db.from("webhook_falhas").update({ situacao: "descartado", reprocessado_em: new Date().toISOString() }).eq("id", p.id);
+      continue;
+    }
+    const lista = Array.isArray(p.corpo) ? p.corpo : [p.corpo];
+    const { error } = await db.from("conversas_eventos").insert(lista.map((c) => mapear(c, p.origem ?? "pigeon-post")));
+    if (error) break; // banco ainda com problema: tenta na próxima
+    await db.from("webhook_falhas").update({ situacao: "reprocessado", reprocessado_em: new Date().toISOString() }).eq("id", p.id);
+  }
+}
+
+const ok = (extra: Record<string, unknown> = {}) => Response.json({ ok: true, ...extra });
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", {
@@ -135,24 +163,42 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("método não permitido", { status: 405 });
 
   const url = new URL(req.url);
+  const origem = url.searchParams.get("origem") ?? "pigeon-post";
   const chave = url.searchParams.get("chave") ?? req.headers.get("x-chave-painel") ?? "";
-  const { data } = await db.rpc("credencial_obter", { p_servico: "webhook" });
-  const esperada = data?.[0]?.access_token;
-  if (!esperada || chave !== esperada) return new Response("não autorizado", { status: 401 });
+  const bruto = await req.text();
 
   let corpo: unknown;
   try {
-    corpo = await req.json();
+    corpo = JSON.parse(bruto);
   } catch {
-    return new Response("corpo inválido", { status: 400 });
+    await registrarFalha({ origem, etapa: "corpo", motivo: "JSON inválido: " + bruto.slice(0, 500), situacao: "descartado" });
+    return ok({ ignorado: "corpo inválido" });
   }
 
-  const origem = url.searchParams.get("origem") ?? "pigeon-post";
-  const lista = Array.isArray(corpo) ? corpo : [corpo];
-  const linhas = lista.map((c) => mapear(c, origem));
+  try {
+    const { data, error: eChave } = await db.rpc("credencial_obter", { p_servico: "webhook" });
+    if (eChave) {
+      // O banco não respondeu. Antes isto virava 401 e o Pigeon desligava o webhook.
+      const salvo = await registrarFalha({ origem, etapa: "chave", motivo: eChave.message, corpo, chave_hash: await sha256(chave) });
+      return salvo ? ok({ adiado: true }) : new Response("indisponível", { status: 503 });
+    }
+    const esperada = data?.[0]?.access_token;
+    if (!esperada || chave !== esperada) {
+      await registrarFalha({ origem, etapa: "chave", motivo: esperada ? "chave errada" : "chave do webhook não cadastrada", situacao: "descartado" });
+      return new Response("não autorizado", { status: 401 });
+    }
 
-  const { error } = await db.from("conversas_eventos").insert(linhas);
-  if (error) return Response.json({ ok: false, erro: error.message }, { status: 500 });
-  // 200 sempre que o corpo foi guardado: o Pigeon reenvia quando não recebe 200.
-  return Response.json({ ok: true, recebidos: linhas.length });
+    const lista = Array.isArray(corpo) ? corpo : [corpo];
+    const { error } = await db.from("conversas_eventos").insert(lista.map((c) => mapear(c, origem)));
+    if (error) {
+      const salvo = await registrarFalha({ origem, etapa: "gravacao", motivo: error.message, corpo });
+      return salvo ? ok({ adiado: true }) : Response.json({ ok: false, erro: error.message }, { status: 500 });
+    }
+
+    await esvaziarPendentes(await sha256(esperada)).catch(() => {});
+    return ok({ recebidos: lista.length });
+  } catch (e) {
+    const salvo = await registrarFalha({ origem, etapa: "excecao", motivo: String(e).slice(0, 1000), corpo, chave_hash: await sha256(chave) });
+    return salvo ? ok({ adiado: true }) : new Response("erro", { status: 500 });
+  }
 });
