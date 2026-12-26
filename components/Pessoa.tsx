@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { brl, num, dataCurta } from "@/lib/formato";
 import Esqueleto from "@/components/Esqueleto";
+import { formatarTelefone } from "@/components/Telefone";
 
 // A ficha de uma pessoa.
 //
@@ -52,7 +53,7 @@ export default function Pessoa({ achado, aoFechar }: { achado: Achado; aoFechar:
             <div className="rotulo">{achado.e_aluno ? "Aluno" : "Lead"}</div>
             <h3>{achado.nome}</h3>
             <p className="mudo num" style={{ margin: "4px 0 0" }}>
-              {[achado.telefone, achado.email, achado.cidade].filter(Boolean).join(" · ") || "sem contato registrado"}
+              {[formatarTelefone(achado.telefone), achado.email, achado.cidade].filter(Boolean).join(" · ") || "sem contato registrado"}
             </p>
           </div>
           <button className="fechar" onClick={aoFechar} aria-label="Fechar">×</button>

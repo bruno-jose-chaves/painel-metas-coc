@@ -38,6 +38,9 @@ function AppRD({ servico, status, recarregar }: { servico: "rd_crm" | "rd_market
   const [cid, setCid] = useState("");
   const [sec, setSec] = useState("");
   const [msg, setMsg] = useState("");
+  // Conectado, o formulário de credenciais só ocupava meia tela de campo vazio.
+  // Fica recolhido atrás de um botão, que é o que se usa uma vez por ano.
+  const [mexer, setMexer] = useState(false);
   const callback = `${SUPABASE_URL}/functions/v1/rd-oauth/${ROTA[servico]}/callback`;
 
   async function salvar(e: React.FormEvent) {
@@ -60,6 +63,12 @@ function AppRD({ servico, status, recarregar }: { servico: "rd_crm" | "rd_market
         <div><h3 style={{ margin: "4px 0" }}>{NOMES[servico]}</h3></div>
         <span className={"selo " + (status?.conectado ? "no_ritmo" : "nao_iniciada")}>{status?.conectado ? "Conectado" : status?.app_configurado ? "App cadastrado" : "Pendente"}</span>
       </div>
+      {status?.conectado && !mexer ? (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <p className="mudo" style={{ margin: 0 }}>Conectado em {dataHora(status.atualizado_em)}.</p>
+          <button type="button" className="btn claro" onClick={() => setMexer(true)}>Trocar credenciais ou reconectar</button>
+        </div>
+      ) : <>
       <p className="mudo">URL de callback para cadastrar no App Publisher do RD:</p>
       <code style={{ display: "block", wordBreak: "break-all", padding: 10, border: "1px solid var(--linha)", background: "var(--superficie)", fontSize: 13 }}>{callback}</code>
       <form onSubmit={salvar} style={{ marginTop: 16 }}>
@@ -70,15 +79,16 @@ function AppRD({ servico, status, recarregar }: { servico: "rd_crm" | "rd_market
           <button type="button" className="btn" onClick={conectar} disabled={!status?.app_configurado}>Conectar ao RD</button>
         </div>
       </form>
-      {msg && <div className="aviso">{msg}</div>}
       {status?.conectado && <p className="mudo">Conectado em {dataHora(status.atualizado_em)}.</p>}
+      </>}
+      {msg && <div className="aviso">{msg}</div>}
     </div>
   );
 }
 
 export default function Configuracao({ admin }: { admin: boolean }) {
   const [status, setStatus] = useState<Status[]>([]);
-  const [cobertura, setCobertura] = useState<Cobertura | null>(null);
+  const [cobertura, setCobertura] = useState<Cobertura | null | false>(null);
   const [syncs, setSyncs] = useState<Sync[]>([]);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [novo, setNovo] = useState({ email: "", nome: "", papel: "leitor", senha: "" });
@@ -95,7 +105,7 @@ export default function Configuracao({ admin }: { admin: boolean }) {
   const carregar = () => {
     supabase.rpc("integracoes_status").then(({ data }) => setStatus((data as Status[]) ?? []));
     supabase.rpc("painel_cobertura_marketing")
-      .then(({ data }) => setCobertura(((data as Cobertura[]) ?? [])[0] ?? null));
+      .then(({ data }) => setCobertura(((data as Cobertura[]) ?? [])[0] ?? false));
     supabase.from("sincronizacoes").select("*").order("id", { ascending: false }).limit(15).then(({ data }) => setSyncs((data as Sync[]) ?? []));
     supabase.from("usuarios_autorizados").select("email,nome,papel").order("email").then(({ data }) => setUsuarios((data as Usuario[]) ?? []));
     supabase.from("solicitacoes_acesso").select("email,nome,mensagem,criada_em,situacao")
@@ -210,200 +220,9 @@ export default function Configuracao({ admin }: { admin: boolean }) {
       <h1>Integrações e acessos</h1>
       {retorno && <div className={"aviso " + retorno.tipo}>{retorno.msg}</div>}
 
-      <h2><span className="idx" /> Planilha de vendas</h2>
-      <p className="nota">
-        O histórico de envios da planilha comercial, que é a fonte firme de toda venda do painel. Serve
-        para saber se o último envio chegou e se alguma linha ficou de fora. O detalhe linha por linha
-        está no bloco <b>Importação da planilha</b>, mais abaixo.
-        <Ajuda titulo="O que cada coluna conta"
-          fontes={["Registro de cada envio: tabela sincronizacoes",
-                   "Quem envia: o Apps Script instalado dentro da própria planilha",
-                   "Abas enviadas: toda aba chamada Vendas <ano>, do ano corrente em diante"]}>
-          <b>Linhas</b> é tudo que veio da aba, inclusive linha de formatação vazia. <b>Importadas</b> é o
-          que virou matrícula. <b>Rejeitadas</b> é linha com conteúdo que o painel não conseguiu ler, quase
-          sempre data: essa é venda que existe na planilha e não existe no painel. Aba de ano fechado só é
-          relida quando alguém roda a importação do histórico, então uma rejeição antiga pode ficar parada
-          aqui mesmo depois de a planilha ter sido corrigida.
-        </Ajuda>
-      </p>
-      <div className="bloco">
-        <p style={{ marginTop: 0 }}>Envio automático a cada 15 minutos pelo script instalado na própria planilha.</p>
-        <div className="rolar"><table className="tabela">
-          <thead><tr><th>Fonte</th><th>Quando</th><th>Linhas</th><th>Importadas</th><th>Rejeitadas</th><th>Status</th></tr></thead>
-          <tbody>
-            {syncs.length === 0 && <tr><td colSpan={6} className="mudo">Nenhuma sincronização ainda.</td></tr>}
-            {syncs.map((s) => (
-              <tr key={s.id}><td>{(s.fonte ?? "").replace("planilha:", "")}</td><td className="num">{dataHora(s.terminado_em)}</td>
-                <td className="num">{num(s.lidas)}</td><td className="num">{num(s.importadas)}</td><td className="num">{num(s.rejeitadas)}</td><td>{s.status}</td></tr>
-            ))}
-          </tbody>
-        </table></div>
-      </div>
-
-      <h2><span className="idx" /> RD Station</h2>
-      <p className="nota">
-        A conexão com o CRM e com o Marketing do RD Station, que é de onde vem lead, negociação, origem e
-        conversão de formulário. Se um destes dois cair, as telas de Comercial e de Marketing param de
-        receber dado novo e passam a mostrar a última foto.
-        <Ajuda titulo="O que cada aplicativo alimenta"
-          fontes={["RD Station CRM: negociações, etapas, responsáveis, motivos de perda e origem",
-                   "RD Station Marketing: conversões de formulário, páginas, visitas e etiquetas",
-                   "A autorização é por aplicativo e vence: renovar aqui não mexe em dado nenhum"]}>
-          Os dois são aplicativos separados no RD e autorizam separado, então um pode estar conectado e o
-          outro não. O token é renovado sozinho enquanto a conexão está de pé; quando ela cai de vez, o
-          selo fica pendente e é preciso autorizar de novo aqui. Nenhum dado já importado se perde nisso.
-        </Ajuda>
-      </p>
-      {admin ? (
-        <>
-          <AppRD servico="rd_crm" status={st("rd_crm")} recarregar={carregar} />
-          <AppRD servico="rd_marketing" status={st("rd_marketing")} recarregar={carregar} />
-        </>
-      ) : <p className="mudo">Somente administradores configuram integrações.</p>}
-
-      <h2><span className="idx" /> n8n</h2>
-      <p className="nota">
-        O automatizador que dispara as mensagens do painel para o time no WhatsApp. É por ele que a fila
-        do painel chega em quem precisa trabalhar ela.
-        <Ajuda titulo="O que passa pelo n8n"
-          fontes={["Mensagem da fila de manhã e consolidado das 20h: montados pelo painel",
-                   "Entrega no WhatsApp: n8n, usando o número da casa",
-                   "A fila é a mesma de Comercial, O que está escapando"]}>
-          O painel monta o texto e o n8n entrega. Se o n8n estiver fora, o painel continua certo e as
-          mensagens simplesmente não saem, sem erro visível para o time. Por isso vale conferir aqui
-          quando alguém disser que parou de receber a fila.
-        </Ajuda>
-      </p>
-      <div className="bloco">
-        <div className="card-top">
-          <div><h3 style={{ margin: "4px 0" }}>Automações do n8n</h3></div>
-          <span className={"selo " + (st("n8n")?.conectado ? "no_ritmo" : "nao_iniciada")}>
-            {st("n8n")?.conectado ? "Conectado" : "Pendente"}
-          </span>
-        </div>
-        <p className="mudo">
-          A chave de API fica guardada no banco e nunca aparece na tela depois de salva. Ela é só de leitura do lado do
-          painel: nada aqui dispara ou altera fluxo seu. No n8n, a chave se cria em Settings e depois n8n API.
-        </p>
-        {admin ? (
-          <form onSubmit={salvarN8n} style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 12, alignItems: "end" }}>
-            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Endereço</span>
-              <input value={n8n.url} onChange={(e) => setN8n({ ...n8n, url: e.target.value })} /></label>
-            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Chave de API</span>
-              <input type="password" value={n8n.chave} onChange={(e) => setN8n({ ...n8n, chave: e.target.value })}
-                placeholder="cole aqui" autoComplete="off" /></label>
-            <button className="btn" disabled={!n8n.chave}>Salvar chave</button>
-          </form>
-        ) : <p className="mudo">Somente administradores configuram integrações.</p>}
-        {n8nMsg && <div className="aviso ok">{n8nMsg}</div>}
-
-      </div>
-
-      <FilaManha admin={admin} />
-
-      <h2><span className="idx" /> Pigeon Post</h2>
-      <p className="nota">
-        A conexão com o Pigeon, que é de onde vem toda conversa de WhatsApp: atendimento, tempo de
-        resposta, quadro de horário e quem falou com quem. É a fonte mais frágil do painel, porque chega
-        por webhook e não por busca.
-        <Ajuda titulo="Por que o webhook pode cair calado"
-          fontes={["Conversas, mensagens, atendente e etiquetas: Pigeon Post",
-                   "Entrega: webhook do Pigeon chamando o painel a cada evento",
-                   "Histórico importado a partir de 04/03/2026"]}>
-          Como é o Pigeon que chama o painel, e não o contrário, quando a conexão cai não aparece erro:
-          simplesmente param de chegar conversas, e a tela fica com a última foto como se o time tivesse
-          parado de atender. Já aconteceu de ficar dez dias fora sem ninguém notar, e é por isso que a
-          <b> Saúde das fontes</b>, acima, vigia o tempo desde o último evento recebido.
-        </Ajuda>
-      </p>
-      <div className="bloco">
-        <div className="card-top">
-          <div><h3 style={{ margin: "4px 0" }}>Conversas com clientes</h3></div>
-          <span className={"selo " + (st("pigeon")?.conectado ? "no_ritmo" : "nao_iniciada")}>
-            {st("pigeon")?.conectado ? "Conectado" : "Pendente"}
-          </span>
-        </div>
-        <p className="mudo">
-          Token permanente do Pigeon Post, do tipo Bearer. Fica guardado no banco e não aparece mais na tela depois de
-          salvo. A leitura é só de consulta: nada no painel envia mensagem nem altera conversa.
-        </p>
-        {admin ? (
-          <form onSubmit={salvarPigeon} style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 12, alignItems: "end" }}>
-            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Endereço base</span>
-              <input value={pigeon.url} onChange={(e) => setPigeon({ ...pigeon, url: e.target.value })} /></label>
-            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Token permanente</span>
-              <input type="password" value={pigeon.chave} onChange={(e) => setPigeon({ ...pigeon, chave: e.target.value })}
-                placeholder="pn_..." autoComplete="off" /></label>
-            <button className="btn" disabled={!pigeon.chave}>Salvar token</button>
-          </form>
-        ) : <p className="mudo">Somente administradores configuram integrações.</p>}
-        {pigeonMsg && <div className="aviso ok">{pigeonMsg}</div>}
-
-        {admin && (
-          <>
-            <h3 style={{ fontSize: 15, margin: "24px 0 4px" }}>Endereço para receber as conversas</h3>
-            <p className="mudo">
-              Clique em Mostrar endereço e copie o que aparecer. Esse é o endereço do painel: é ele que vai no campo
-              <b> Url</b> quando você cria um webhook no Pigeon Post, ou num nó HTTP Request do n8n no fim do fluxo,
-              método POST, enviando o item inteiro. Ele guarda tudo que chegar, mesmo antes de a gente mapear os campos.
-            </p>
-            {enderecoConversas ? (
-              <code style={{ display: "block", wordBreak: "break-all", padding: 10, border: "1px solid var(--linha)", background: "var(--superficie)", fontSize: 13 }}>
-                {enderecoConversas}
-              </code>
-            ) : (
-              <button className="btn claro" onClick={mostrarEndereco}>Mostrar endereço</button>
-            )}
-            {enderecoConversas && (
-              <p className="mudo">Esse endereço contém a chave de acesso. Trate como senha e não publique.</p>
-            )}
-          </>
-        )}
-      </div>
-
-      <EtiquetasPigeon admin={admin} />
-
-      <Fontes />
-
-      <Importacoes />
-
-      <h2><span className="idx" /> Cobertura do RD Marketing</h2>
-      <p className="nota">
-        Quais dias de conversão do RD Marketing já foram buscados. Serve para não ler buraco de busca
-        como queda de captação: dia que não foi buscado aparece como zero em toda tela de marketing.
-        <Ajuda titulo="Por que isso importa"
-          fontes={["Dias já buscados do RD Marketing",
-                   "Conversões de formulário do RD Marketing"]}>
-          Um buraco aqui faz todo número de captação do período ficar por baixo, sem erro visível em lugar
-          nenhum. Por isso a cobertura é acompanhada dia a dia e o buraco vira aviso na estrela.
-        </Ajuda>
-      </p>
-      {!cobertura ? <Esqueleto /> : (
-        <div className="faixa">
-          <div>
-            <div className="rotulo">Dias cobertos</div>
-            <div className="valor num">{num(cobertura.dias_cobertos)}</div>
-            <div className="mudo num">{dataCurta(cobertura.de)} a {dataCurta(cobertura.ate)}</div>
-          </div>
-          <div>
-            <div className="rotulo">Dias na fila</div>
-            <div className="valor num">{num(cobertura.dias_faltando)}</div>
-            <div className="mudo">
-              {Number(cobertura.dias_faltando) === 0
-                ? "nada faltando"
-                : "a importação busca 25 por volta, a cada cinco minutos"}
-            </div>
-          </div>
-          {Number(cobertura.dias_faltando) > 0 && (
-            <div>
-              <div className="rotulo">Mais recente faltando</div>
-              <div className="valor num">{dataCurta(cobertura.buraco_ate)}</div>
-              <div className="mudo">a fila começa pelo mais novo</div>
-            </div>
-          )}
-        </div>
-      )}
-
+      {/* Ordem pelo uso: o que o admin olha toda semana (quem pediu acesso, quem
+          entra, se o dado está em dia) vem antes da configuração técnica, que
+          se mexe uma vez e fica. */}
       <h2><span className="idx" /> Pedidos de acesso</h2>
       <p className="nota">
         Quem pediu acesso ao painel e está esperando resposta. Enquanto o pedido não é aprovado, a pessoa
@@ -534,6 +353,202 @@ export default function Configuracao({ admin }: { admin: boolean }) {
           </>
         )}
       </div>
+      <Fontes />
+
+      <h2><span className="idx" /> Planilha de vendas</h2>
+      <p className="nota">
+        O histórico de envios da planilha comercial, que é a fonte firme de toda venda do painel. Serve
+        para saber se o último envio chegou e se alguma linha ficou de fora. O detalhe linha por linha
+        está no bloco <b>Importação da planilha</b>, mais abaixo.
+        <Ajuda titulo="O que cada coluna conta"
+          fontes={["Registro de cada envio: tabela sincronizacoes",
+                   "Quem envia: o Apps Script instalado dentro da própria planilha",
+                   "Abas enviadas: toda aba chamada Vendas <ano>, do ano corrente em diante"]}>
+          <b>Linhas</b> é tudo que veio da aba, inclusive linha de formatação vazia. <b>Importadas</b> é o
+          que virou matrícula. <b>Rejeitadas</b> é linha com conteúdo que o painel não conseguiu ler, quase
+          sempre data: essa é venda que existe na planilha e não existe no painel. Aba de ano fechado só é
+          relida quando alguém roda a importação do histórico, então uma rejeição antiga pode ficar parada
+          aqui mesmo depois de a planilha ter sido corrigida.
+        </Ajuda>
+      </p>
+      <div className="bloco">
+        <p style={{ marginTop: 0 }}>Envio automático a cada 15 minutos pelo script instalado na própria planilha.</p>
+        <div className="rolar"><table className="tabela">
+          <thead><tr><th>Fonte</th><th>Quando</th><th>Linhas</th><th>Importadas</th><th>Rejeitadas</th><th>Status</th></tr></thead>
+          <tbody>
+            {syncs.length === 0 && <tr><td colSpan={6} className="mudo">Nenhuma sincronização ainda.</td></tr>}
+            {syncs.map((s) => (
+              <tr key={s.id}><td>{(s.fonte ?? "").replace("planilha:", "")}</td><td className="num">{dataHora(s.terminado_em)}</td>
+                <td className="num">{num(s.lidas)}</td><td className="num">{num(s.importadas)}</td><td className="num">{num(s.rejeitadas)}</td><td>{s.status}</td></tr>
+            ))}
+          </tbody>
+        </table></div>
+      </div>
+
+      <Importacoes />
+
+      <h2><span className="idx" /> RD Station</h2>
+      <p className="nota">
+        A conexão com o CRM e com o Marketing do RD Station, que é de onde vem lead, negociação, origem e
+        conversão de formulário. Se um destes dois cair, as telas de Comercial e de Marketing param de
+        receber dado novo e passam a mostrar a última foto.
+        <Ajuda titulo="O que cada aplicativo alimenta"
+          fontes={["RD Station CRM: negociações, etapas, responsáveis, motivos de perda e origem",
+                   "RD Station Marketing: conversões de formulário, páginas, visitas e etiquetas",
+                   "A autorização é por aplicativo e vence: renovar aqui não mexe em dado nenhum"]}>
+          Os dois são aplicativos separados no RD e autorizam separado, então um pode estar conectado e o
+          outro não. O token é renovado sozinho enquanto a conexão está de pé; quando ela cai de vez, o
+          selo fica pendente e é preciso autorizar de novo aqui. Nenhum dado já importado se perde nisso.
+        </Ajuda>
+      </p>
+      {admin ? (
+        <>
+          <AppRD servico="rd_crm" status={st("rd_crm")} recarregar={carregar} />
+          <AppRD servico="rd_marketing" status={st("rd_marketing")} recarregar={carregar} />
+        </>
+      ) : <p className="mudo">Somente administradores configuram integrações.</p>}
+
+      <h2><span className="idx" /> Pigeon Post</h2>
+      <p className="nota">
+        A conexão com o Pigeon, que é de onde vem toda conversa de WhatsApp: atendimento, tempo de
+        resposta, quadro de horário e quem falou com quem. É a fonte mais frágil do painel, porque chega
+        por webhook e não por busca.
+        <Ajuda titulo="Por que o webhook pode cair calado"
+          fontes={["Conversas, mensagens, atendente e etiquetas: Pigeon Post",
+                   "Entrega: webhook do Pigeon chamando o painel a cada evento",
+                   "Histórico importado a partir de 04/03/2026"]}>
+          Como é o Pigeon que chama o painel, e não o contrário, quando a conexão cai não aparece erro:
+          simplesmente param de chegar conversas, e a tela fica com a última foto como se o time tivesse
+          parado de atender. Já aconteceu de ficar dez dias fora sem ninguém notar, e é por isso que a
+          <b> Saúde das fontes</b>, acima, vigia o tempo desde o último evento recebido.
+        </Ajuda>
+      </p>
+      <div className="bloco">
+        <div className="card-top">
+          <div><h3 style={{ margin: "4px 0" }}>Conversas com clientes</h3></div>
+          <span className={"selo " + (st("pigeon")?.conectado ? "no_ritmo" : "nao_iniciada")}>
+            {st("pigeon")?.conectado ? "Conectado" : "Pendente"}
+          </span>
+        </div>
+        <p className="mudo">
+          Token permanente do Pigeon Post, do tipo Bearer. Fica guardado no banco e não aparece mais na tela depois de
+          salvo. A leitura é só de consulta: nada no painel envia mensagem nem altera conversa.
+        </p>
+        {admin ? (
+          <form onSubmit={salvarPigeon} style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 12, alignItems: "end" }}>
+            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Endereço base</span>
+              <input value={pigeon.url} onChange={(e) => setPigeon({ ...pigeon, url: e.target.value })} /></label>
+            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Token permanente</span>
+              <input type="password" value={pigeon.chave} onChange={(e) => setPigeon({ ...pigeon, chave: e.target.value })}
+                placeholder="pn_..." autoComplete="off" /></label>
+            <button className="btn" disabled={!pigeon.chave}>Salvar token</button>
+          </form>
+        ) : <p className="mudo">Somente administradores configuram integrações.</p>}
+        {pigeonMsg && <div className="aviso ok">{pigeonMsg}</div>}
+
+        {admin && (
+          <>
+            <h3 style={{ fontSize: 15, margin: "24px 0 4px" }}>Endereço para receber as conversas</h3>
+            <p className="mudo">
+              Clique em Mostrar endereço e copie o que aparecer. Esse é o endereço do painel: é ele que vai no campo
+              <b> Url</b> quando você cria um webhook no Pigeon Post, ou num nó HTTP Request do n8n no fim do fluxo,
+              método POST, enviando o item inteiro. Ele guarda tudo que chegar, mesmo antes de a gente mapear os campos.
+            </p>
+            {enderecoConversas ? (
+              <code style={{ display: "block", wordBreak: "break-all", padding: 10, border: "1px solid var(--linha)", background: "var(--superficie)", fontSize: 13 }}>
+                {enderecoConversas}
+              </code>
+            ) : (
+              <button className="btn claro" onClick={mostrarEndereco}>Mostrar endereço</button>
+            )}
+            {enderecoConversas && (
+              <p className="mudo">Esse endereço contém a chave de acesso. Trate como senha e não publique.</p>
+            )}
+          </>
+        )}
+      </div>
+
+      <EtiquetasPigeon admin={admin} />
+
+      <h2><span className="idx" /> n8n</h2>
+      <p className="nota">
+        O automatizador que dispara as mensagens do painel para o time no WhatsApp. É por ele que a fila
+        do painel chega em quem precisa trabalhar ela.
+        <Ajuda titulo="O que passa pelo n8n"
+          fontes={["Mensagem da fila de manhã e consolidado das 20h: montados pelo painel",
+                   "Entrega no WhatsApp: n8n, usando o número da casa",
+                   "A fila é a mesma de Comercial, O que está escapando"]}>
+          O painel monta o texto e o n8n entrega. Se o n8n estiver fora, o painel continua certo e as
+          mensagens simplesmente não saem, sem erro visível para o time. Por isso vale conferir aqui
+          quando alguém disser que parou de receber a fila.
+        </Ajuda>
+      </p>
+      <div className="bloco">
+        <div className="card-top">
+          <div><h3 style={{ margin: "4px 0" }}>Automações do n8n</h3></div>
+          <span className={"selo " + (st("n8n")?.conectado ? "no_ritmo" : "nao_iniciada")}>
+            {st("n8n")?.conectado ? "Conectado" : "Pendente"}
+          </span>
+        </div>
+        <p className="mudo">
+          A chave de API fica guardada no banco e nunca aparece na tela depois de salva. Ela é só de leitura do lado do
+          painel: nada aqui dispara ou altera fluxo seu. No n8n, a chave se cria em Settings e depois n8n API.
+        </p>
+        {admin ? (
+          <form onSubmit={salvarN8n} style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 12, alignItems: "end" }}>
+            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Endereço</span>
+              <input value={n8n.url} onChange={(e) => setN8n({ ...n8n, url: e.target.value })} /></label>
+            <label className="campo" style={{ margin: 0 }}><span className="rotulo">Chave de API</span>
+              <input type="password" value={n8n.chave} onChange={(e) => setN8n({ ...n8n, chave: e.target.value })}
+                placeholder="cole aqui" autoComplete="off" /></label>
+            <button className="btn" disabled={!n8n.chave}>Salvar chave</button>
+          </form>
+        ) : <p className="mudo">Somente administradores configuram integrações.</p>}
+        {n8nMsg && <div className="aviso ok">{n8nMsg}</div>}
+
+      </div>
+
+      <FilaManha admin={admin} />
+
+      <h2><span className="idx" /> Cobertura do RD Marketing</h2>
+      <p className="nota">
+        Quais dias de conversão do RD Marketing já foram buscados. Serve para não ler buraco de busca
+        como queda de captação: dia que não foi buscado aparece como zero em toda tela de marketing.
+        <Ajuda titulo="Por que isso importa"
+          fontes={["Dias já buscados do RD Marketing",
+                   "Conversões de formulário do RD Marketing"]}>
+          Um buraco aqui faz todo número de captação do período ficar por baixo, sem erro visível em lugar
+          nenhum. Por isso a cobertura é acompanhada dia a dia e o buraco vira aviso na estrela.
+        </Ajuda>
+      </p>
+      {cobertura === null ? <Esqueleto /> : cobertura === false ? (
+        <p className="mudo">Nenhum dia de conversão buscado ainda.</p>
+      ) : (
+        <div className="faixa">
+          <div>
+            <div className="rotulo">Dias cobertos</div>
+            <div className="valor num">{num(cobertura.dias_cobertos)}</div>
+            <div className="mudo num">{dataCurta(cobertura.de)} a {dataCurta(cobertura.ate)}</div>
+          </div>
+          <div>
+            <div className="rotulo">Dias na fila</div>
+            <div className="valor num">{num(cobertura.dias_faltando)}</div>
+            <div className="mudo">
+              {Number(cobertura.dias_faltando) === 0
+                ? "nada faltando"
+                : "a importação busca 25 por volta, a cada cinco minutos"}
+            </div>
+          </div>
+          {Number(cobertura.dias_faltando) > 0 && (
+            <div>
+              <div className="rotulo">Mais recente faltando</div>
+              <div className="valor num">{dataCurta(cobertura.buraco_ate)}</div>
+              <div className="mudo">a fila começa pelo mais novo</div>
+            </div>
+          )}
+        </div>
+      )}
+
     </>
   );
 }

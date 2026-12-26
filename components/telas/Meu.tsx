@@ -11,6 +11,7 @@ import { useAtualizacao, useSoVolta, horaCurta } from "@/lib/atualizacao";
 import { brl, num, pct, duracao, dataCurta } from "@/lib/formato";
 import { ultimosDias, hojeSP, type Periodo } from "@/lib/periodo";
 import Esqueleto from "@/components/Esqueleto";
+import Telefone from "@/components/Telefone";
 
 // A tela do vendedor.
 //
@@ -267,6 +268,7 @@ export default function Meu({ admin }: { admin?: boolean }) {
               <div className={"mudo num " + (resumo.parados > 0 ? "alerta" : "")}>
                 {num(resumo.parados)} parad{resumo.parados === 1 ? "a" : "as"} há mais de 15 dias
               </div>
+              <a className="mudo" href="#s2">ver a fila ›</a>
             </div>
           </div>
           {resumo.sem_resposta > 0 && (
@@ -276,6 +278,57 @@ export default function Meu({ admin }: { admin?: boolean }) {
             </p>
           )}
         </>
+      )}
+
+      {/* A fila vinha no fim, depois do quadro de horário e do mix: era a única
+          parte da tela que pede ação hoje e ficava a quatro rolagens do topo.
+          Agora vem logo depois do dia. */}
+      <h2><span className="idx" /> O que está na sua mão agora</h2>
+      <p className="nota">
+        A sua fila do momento: negociação parada, conversa sem resposta e lead sem primeiro contato,
+        em ordem do que mais aperta e não do mais antigo. É a única parte desta tela que pede ação hoje.
+        <Ajuda titulo="Como a ordem é decidida"
+          fontes={["Negociações em aberto e tempo parado: RD Station CRM, pelo responsável do negócio",
+                   "Conversa sem resposta: Pigeon Post, pelo atendente da conversa",
+                   "É a mesma fila da tela Marketing, O que está escapando, filtrada em você"]}>
+          <b>Parada há</b> conta desde a última mexida registrada, não desde a criação. A ordem pesa o
+          tipo de buraco e o tempo junto: cliente que mandou mensagem e não foi respondido vem antes de
+          negociação antiga esquecida, porque no primeiro caso a pessoa está esperando agora.
+          <b> O que fazer</b> é a ação sugerida para aquele tipo de buraco, não tarefa atribuída.
+        </Ajuda>
+      </p>
+      {!fila ? <Esqueleto /> : fila.length === 0 ? (
+        <p className="mudo">Nada parado na sua mão. É uma boa notícia.</p>
+      ) : (
+        <div className="rolar">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Pessoa</th><th>Situação</th><th className="n">Parada há</th><th>O que fazer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fila.map((f, i) => (
+                <tr key={f.pessoa + i}>
+                  <td>
+                    <b>{f.pessoa}</b>
+                    {f.ja_e_aluno && <div className="rotulo">já é aluno</div>}
+                    {f.telefone && <div className="rotulo"><Telefone t={f.telefone} /></div>}
+                  </td>
+                  <td>
+                    {f.tipo}
+                    <div className="rotulo">{f.onde}</div>
+                  </td>
+                  <td className={"n num " + (f.dias > 30 ? "alerta" : "")}>
+                    {num(f.dias)} d
+                    <div className="rotulo num">desde {dataCurta(f.desde)}</div>
+                  </td>
+                  <td className="mudo">{f.o_que_fazer}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <h2><span className="idx" /> Quanto você ganhou</h2>
@@ -568,54 +621,6 @@ export default function Meu({ admin }: { admin?: boolean }) {
           </div>
         );
       })()}
-
-      <h2><span className="idx" /> O que está na sua mão agora</h2>
-      <p className="nota">
-        A sua fila do momento: negociação parada, conversa sem resposta e lead sem primeiro contato,
-        em ordem do que mais aperta e não do mais antigo. É a única parte desta tela que pede ação hoje.
-        <Ajuda titulo="Como a ordem é decidida"
-          fontes={["Negociações em aberto e tempo parado: RD Station CRM, pelo responsável do negócio",
-                   "Conversa sem resposta: Pigeon Post, pelo atendente da conversa",
-                   "É a mesma fila da tela Marketing, O que está escapando, filtrada em você"]}>
-          <b>Parada há</b> conta desde a última mexida registrada, não desde a criação. A ordem pesa o
-          tipo de buraco e o tempo junto: cliente que mandou mensagem e não foi respondido vem antes de
-          negociação antiga esquecida, porque no primeiro caso a pessoa está esperando agora.
-          <b> O que fazer</b> é a ação sugerida para aquele tipo de buraco, não tarefa atribuída.
-        </Ajuda>
-      </p>
-      {!fila ? <Esqueleto /> : fila.length === 0 ? (
-        <p className="mudo">Nada parado na sua mão. É uma boa notícia.</p>
-      ) : (
-        <div className="rolar">
-          <table className="tabela">
-            <thead>
-              <tr>
-                <th>Pessoa</th><th>Situação</th><th className="n">Parada há</th><th>O que fazer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fila.map((f, i) => (
-                <tr key={f.pessoa + i}>
-                  <td>
-                    <b>{f.pessoa}</b>
-                    {f.ja_e_aluno && <div className="rotulo">já é aluno</div>}
-                    {f.telefone && <div className="rotulo num">{f.telefone}</div>}
-                  </td>
-                  <td>
-                    {f.tipo}
-                    <div className="rotulo">{f.onde}</div>
-                  </td>
-                  <td className={"n num " + (f.dias > 30 ? "alerta" : "")}>
-                    {num(f.dias)} d
-                    <div className="rotulo num">desde {dataCurta(f.desde)}</div>
-                  </td>
-                  <td className="mudo">{f.o_que_fazer}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
 
       {detalhe && (
         <Detalhe titulo={detalhe.titulo} recorte={detalhe.recorte} aoFechar={() => setDetalhe(null)} />

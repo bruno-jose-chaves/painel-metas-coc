@@ -121,7 +121,11 @@ export default function Bonus() {
         do time para tirar a pessoa da conta; a lista começou com o time de maio de 2026.
       </p>
       {aviso && <div className="aviso erro">{aviso}</div>}
-      {!pessoas || !c ? <Esqueleto /> : (
+      {/* Sem campanha com meta não há o que dividir: antes o esqueleto de
+          carregando ficava girando para sempre. */}
+      {linhas && linhas.length === 0 ? (
+        <p className="mudo">A divisão aparece quando houver campanha com meta cadastrada.</p>
+      ) : !pessoas || !c ? <Esqueleto /> : (
         <div className="rolar">
           <table className="tabela">
             <thead>

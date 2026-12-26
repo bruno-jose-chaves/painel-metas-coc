@@ -88,7 +88,7 @@ export function tempo(min: number | null) {
 }
 
 // A tarja. Mora no topo de toda tela e só existe quando alguma fonte está fora.
-export function TarjaFontes() {
+export function TarjaFontes({ admin = false }: { admin?: boolean }) {
   const fontes = useFontes();
   const [fechada, setFechada] = useState(false);
   const fora = (fontes ?? []).filter((f) => f.situacao === "fora");
@@ -103,7 +103,11 @@ export function TarjaFontes() {
           ? <>A fonte <b>{fora[0].fonte}</b> não atualiza há {tempo(fora[0].atraso_min)}.</>
           : <>{fora.length} fontes estão sem atualizar: {nomes}.</>}{" "}
         O que está na tela pode estar velho.
-        <a href="/ajustes/?v=sistema">Ver em Ajustes</a>
+        {/* Ajustes é só do admin: para quem vende, o link abria uma página sem
+            acesso. Para os outros papéis o aviso diz que a diretoria já sabe. */}
+        {admin
+          ? <a href="/ajustes/?v=sistema">Ver em Ajustes</a>
+          : <span className="mudo"> A diretoria recebe o mesmo aviso.</span>}
         <button onClick={() => setFechada(true)} aria-label="Fechar aviso">×</button>
       </div>
     </div>
@@ -127,13 +131,16 @@ export default function Fontes() {
         um número do painel parecer errado.
         <Ajuda titulo="Como a situação é decidida"
           fontes={["Marca de tempo de cada carga: tabela sync_estado",
-                   "Planilha comercial: tabela vendas, campo atualizado_em",
+                   "Planilha comercial: última sincronização que deu certo (tabela sincronizacoes)",
+                   "Etiquetas do Pigeon: último evento recebido pelo webhook (tabela conversas_eventos)",
                    "Pigeon Post: tabela pigeon_sync_estado",
                    "Rotinas do banco: histórico do cron (cron.job_run_details)"]}>
           Dentro do limite a fonte está em dia. Entre uma e duas vezes o limite ela aparece como
           atrasada, que costuma ser uma corrida que demorou. Acima do dobro, ou com a última corrida
           falhando, ela entra como fora e o painel mostra uma tarja em todas as telas, porque a essa
-          altura o número que está na tela já não é o de agora.
+          altura o número que está na tela já não é o de agora. A linha de matrículas lançadas é
+          exceção: dias sem venda nova é sinal de venda, não de fonte quebrada, então ela para no
+          amarelo e não dispara aviso.
         </Ajuda>
       </p>
       {!fontes ? <Esqueleto /> : (

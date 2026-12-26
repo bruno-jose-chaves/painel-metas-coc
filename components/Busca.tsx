@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { procurar, type Achado , type Papel } from "@/lib/telas";
 import { supabase } from "@/lib/supabase";
 import Pessoa, { type Achado as Gente } from "@/components/Pessoa";
+import { formatarTelefone } from "@/components/Telefone";
 
 // Dezenove telas, mais de sessenta quadros, em cinco áreas: quem não construiu
 // o painel não sabe se "desconto" mora em Comercial ou em Campanha, e ia
@@ -26,6 +27,12 @@ export default function Busca({ papel }: { papel: Papel }) {
   const [gente, setGente] = useState<Gente[]>([]);
   const [ficha, setFicha] = useState<Gente | null>(null);
   const achados = useMemo(() => procurar(texto, papel).slice(0, 8), [texto, papel]);
+  // Quando o papel não acha nada, vale dizer se aquilo existe numa tela que o
+  // acesso dele não abre. "Não tem" e "não é para você" são respostas diferentes.
+  const foraDoAcesso = useMemo(
+    () => (achados.length || papel === "admin" || texto.trim().length < 3 ? null : procurar(texto, "admin")[0] ?? null),
+    [achados.length, papel, texto]);
+  const querGuia = /ajuda|tutorial|guia|como usa|comecar|começar|duvida|dúvida/i.test(texto);
 
   useEffect(() => { setEscolhido(0); }, [texto]);
 
@@ -66,8 +73,9 @@ export default function Busca({ papel }: { papel: Papel }) {
 
   return (
     <>
-      <button className="busca-botao" onClick={() => setAberta(true)} title="Procurar uma tela do painel">
-        <span aria-hidden="true">⌕</span> Procurar
+      <button className="busca-botao" onClick={() => setAberta(true)} title="Procurar uma tela, um quadro ou uma pessoa (Ctrl K)"
+        aria-label="Procurar">
+        <span aria-hidden="true">⌕</span> <span className="busca-rotulo">Procurar</span>
       </button>
 
       {aberta && (
@@ -81,10 +89,21 @@ export default function Busca({ papel }: { papel: Papel }) {
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={teclado}
             />
+            {querGuia && (
+              <ul className="busca-lista">
+                <li><button onClick={() => { setAberta(false); window.location.href = "/guia/"; }}>
+                  <span className="busca-num">guia</span>
+                  <span className="busca-texto"><b>Como usar o painel</b><small>Por onde começar e o que cada área responde</small></span>
+                </button></li>
+              </ul>
+            )}
             {achados.length === 0 && gente.length === 0 ? (
               <p className="mudo" style={{ padding: "14px 18px", margin: 0 }}>
-                Nada com esse nome. Tente a palavra que você usaria falando, como desconto, etiqueta ou
-                motivo de perda, ou o nome ou telefone de uma pessoa.
+                {foraDoAcesso
+                  ? <>Isso fica em <b>{foraDoAcesso.area.nome} · {foraDoAcesso.tela.nome}</b>, que o seu acesso
+                      não mostra. Se precisar, peça para a diretoria.</>
+                  : <>Nada com esse nome. Tente a palavra que você usaria falando, como desconto, etiqueta ou
+                      motivo de perda, ou o nome ou telefone de uma pessoa.</>}
               </p>
             ) : (
               <ul className="busca-lista">
@@ -119,7 +138,7 @@ export default function Busca({ papel }: { papel: Papel }) {
                         <span className="busca-texto">
                           <b>{g.nome}</b>
                           <small>
-                            {[g.telefone, g.cursos, g.dono ? "dono: " + g.dono : null]
+                            {[formatarTelefone(g.telefone), g.cursos, g.dono ? "dono: " + g.dono : null]
                               .filter(Boolean).join(" · ") || "sem histórico registrado"}
                           </small>
                         </span>

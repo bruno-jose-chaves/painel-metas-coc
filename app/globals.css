@@ -1689,3 +1689,32 @@ main .rolar { scroll-margin-top: 112px; }
 html[data-compacto="1"] main .nota { display: none; }
 button.como-usar { font: inherit; cursor: pointer; }
 @media (max-width: 880px) { .topo .so-largo { display: none; } }
+
+/* Cabeçalho do telefone: em 390 px a linha com marca, menu, Procurar, Como
+   usar e a estrela passava 5 px da tela e a página inteira rolava para o lado.
+   Como usar vai para a gaveta do menu e Procurar fica só com a lupa. */
+.nav a.so-gaveta { display: none; }
+@media (max-width: 640px) {
+  .topo a.como-usar { display: none; }
+  .nav a.so-gaveta { display: grid; }
+  .busca-botao .busca-rotulo { display: none; }
+  .busca-botao { width: 40px; padding: 0; justify-content: center; }
+  .busca-botao span { font-size: 18px; }
+}
+
+/* Telefone copiável: parece texto, responde ao clique. */
+.telefone { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: copy;
+  border-bottom: 1px dashed var(--linha-forte); white-space: nowrap; }
+.telefone:hover { color: var(--tinta); border-bottom-color: var(--tinta); }
+
+/* Toda caixa que rola para o lado vira referência de posição dos filhos
+   absolutos. Sem isso, o texto de leitor de tela e as barrinhas das tabelas
+   escapavam do recorte e a página inteira rolava para o lado no telefone
+   (até 96 px em Marketing). */
+.rolar, .subnav, .atalhos, .indice-in { position: relative; }
+
+/* A área de toque do Ⓘ (45 px em volta de um desenho de 15) passava da borda
+   quando a frase terminava rente à margem, e a página rolava uns pixels para o
+   lado. "clip" corta sem criar caixa de rolagem, então o cabeçalho e o índice
+   continuam grudados no topo. */
+html, body { overflow-x: clip; }

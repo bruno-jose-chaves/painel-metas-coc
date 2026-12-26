@@ -47,6 +47,8 @@ export default function Historico() {
       const lista = (data as Produto[]) ?? [];
       setProdutos(lista);
       setProduto((atual) => atual ?? lista[0]?.id ?? null);
+      // Sem produto cadastrado não há o que carregar: mostra vazio, não esqueleto.
+      if (!lista.length) { setAnos([]); setCurva([]); }
     });
   }, [volta]);
 

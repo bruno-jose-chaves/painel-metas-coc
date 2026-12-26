@@ -5,6 +5,7 @@ import Ajuda from "@/components/Ajuda";
 import { useAtualizacao, horaCurta } from "@/lib/atualizacao";
 import { num, dataCurta } from "@/lib/formato";
 import Esqueleto from "@/components/Esqueleto";
+import Telefone from "@/components/Telefone";
 
 // O que está escapando.
 //
@@ -218,7 +219,7 @@ export default function Escapando({ embutido }: { embutido?: boolean } = {}) {
                         <b>{l.pessoa ?? "(sem nome)"}</b>
                         {l.ja_e_aluno && <div className="ids">já é aluno</div>}
                       </td>
-                      <td className="num">{l.telefone ?? "-"}</td>
+                      <td><Telefone t={l.telefone} /></td>
                       <td className="mudo">{l.dono}</td>
                       <td className="mudo">{l.onde}</td>
                       <td className="n num">

@@ -147,6 +147,9 @@ export default function Shell({ children }: { children: (ctx: { admin: boolean; 
               <small>{m.oque}</small>
             </a>
           ))}
+          <a href="/guia/" className={"so-gaveta" + (path.startsWith("/guia") ? " ativo" : "")}>
+            Como usar<small>Por onde começar e o que cada área responde</small>
+          </a>
           <button className="sair-gaveta" onClick={alternarCompacto}>{compacto ? "Mostrar textos" : "Esconder textos"}</button>
           <button className="sair-gaveta" onClick={sair}>Sair</button>
         </nav>
@@ -161,7 +164,7 @@ export default function Shell({ children }: { children: (ctx: { admin: boolean; 
         <Insights />
         <button className="sair" onClick={sair}>Sair</button>
       </div></header>
-      <TarjaFontes />
+      <TarjaFontes admin={admin} />
       {falhas > 0 && (
         <div className="aviso-erro" role="alert">
           <span>

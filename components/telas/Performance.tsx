@@ -522,7 +522,9 @@ export default function Performance() {
           ))}
         </div>
       </div>
-      {!semanas || curva.series.length === 0 ? <Esqueleto tipo="grafico" /> : (
+      {!semanas ? <Esqueleto tipo="grafico" /> : curva.series.length === 0 ? (
+        <p className="mudo">Sem matrícula de ninguém no período para desenhar a curva.</p>
+      ) : (
         <Curva rotulos={curva.rotulos} series={curva.series} altura={230} />
       )}
 

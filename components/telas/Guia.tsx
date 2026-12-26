@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AREAS, vePapel, type Papel as PapelSistema } from "@/lib/telas";
 
 // A tela de "por onde começo".
 //
@@ -71,6 +72,7 @@ const POR_PERGUNTA: Record<Pergunta, Sugestao[]> = {
 
 const DO_DIA: Record<Papel, Sugestao[]> = {
   comercial: [
+    { tela: "Hoje · Meu painel", link: "/?v=meu", porque: "Suas matrículas, sua comissão, você contra a média do time e a fila que está na sua mão" },
     { tela: "A estrela, no canto superior direito", link: "/", porque: "Mostra só o que é seu: conversa sem resposta, lead que voltou a falar, virada de preço" },
     { tela: "Comercial · O que está escapando", link: "/comercial/?v=atendimento", porque: "Pagamento pendente, conversa sem card e negociação dormindo, na sua mão" },
   ],
@@ -83,13 +85,31 @@ const DO_DIA: Record<Papel, Sugestao[]> = {
   pedagogico: [],
 };
 
-export default function Guia() {
-  const [papel, setPapel] = useState<Papel | null>(null);
+// O papel do sistema já diz o que a pessoa faz: a tela abre com ele marcado,
+// e a pessoa ainda pode trocar para ver o caminho de outro papel.
+const DO_SISTEMA: Record<PapelSistema, Papel> = {
+  admin: "diretoria", comercial: "comercial", marketing: "marketing", leitor: "pedagogico",
+};
+
+// Sugestão que leva a uma tela que o acesso da pessoa não abre não é sugestão:
+// o vendedor clicava em "Vendas dia a dia" e caía numa aba que não existe para ele.
+function abre(link: string, quem: PapelSistema) {
+  const url = new URL(link, "http://x");
+  const area = AREAS.find((a) => a.href === url.pathname);
+  if (!area) return true;
+  const v = url.searchParams.get("v");
+  const tela = v ? area.telas.find((t) => t.id === v) : area.telas[0];
+  return vePapel(area, quem) && (!tela || vePapel(tela, quem));
+}
+
+export default function Guia({ papelSistema }: { papelSistema?: PapelSistema }) {
+  const [papel, setPapel] = useState<Papel | null>(papelSistema ? DO_SISTEMA[papelSistema] : null);
   const [pergunta, setPergunta] = useState<Pergunta | null>(null);
 
   const sugestoes = pergunta
     ? [...POR_PERGUNTA[pergunta], ...(papel ? DO_DIA[papel] : [])]
         .filter((s, i, lista) => lista.findIndex((x) => x.tela === s.tela) === i)
+        .filter((s) => !papelSistema || abre(s.link, papelSistema))
     : [];
 
   return (
@@ -144,6 +164,8 @@ export default function Guia() {
       </p>
       {!pergunta ? (
         <p className="mudo">Escolha o que você quer saber e a lista aparece aqui.</p>
+      ) : sugestoes.length === 0 ? (
+        <p className="mudo">As telas que respondem isso não fazem parte do seu acesso. Se precisar, peça para a diretoria.</p>
       ) : (
         <div className="marcos">
           {sugestoes.map((s, i) => (

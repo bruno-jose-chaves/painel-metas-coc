@@ -3,5 +3,5 @@ import Shell from "@/components/Shell";
 import Guia from "@/components/telas/Guia";
 
 export default function Page() {
-  return <Shell>{() => <Guia />}</Shell>;
+  return <Shell>{({ papel }) => <Guia papelSistema={papel} />}</Shell>;
 }

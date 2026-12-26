@@ -50,7 +50,8 @@ export default function Agente() {
   const { volta, em, minutos } = useAtualizacao();
   const [periodo, setPeriodo] = useState<Periodo>(() => ultimosDias(30));
   const [dias, setDias] = useState<Dia[] | null>(null);
-  const [crm, setCrm] = useState<PreVenda | null>(null);
+  // false = respondeu sem linha nenhuma; null = ainda carregando.
+  const [crm, setCrm] = useState<PreVenda | null | false>(null);
   // O número do agente também abre a lista: é com essas pessoas que alguém vai
   // falar, e a conversa está a um clique.
   const [gaveta, setGaveta] = useState<{ titulo: string; rotulo: string; situacao: string | null } | null>(null);
@@ -61,7 +62,7 @@ export default function Agente() {
     ultima("dias", supabase.rpc("painel_apv_dia", { p_de: periodo.de, p_ate: periodo.ate }),
       ({ data }) => setDias((data as Dia[]) ?? []));
     ultima("crm", supabase.rpc("painel_pre_venda", { p_de: periodo.de, p_ate: periodo.ate, p_produto: null }),
-      ({ data }) => setCrm(((data as PreVenda[]) ?? [])[0] ?? null));
+      ({ data }) => setCrm(((data as PreVenda[]) ?? [])[0] ?? false));
   }, [periodo, volta]);
 
   // Dentro da janela de medição de mensagem, que é o único recorte em que
@@ -247,7 +248,9 @@ export default function Agente() {
               sinal de passagem perdida, não de erro de conta.
             </Ajuda>
           </p>
-          {!crm ? <Esqueleto tipo="faixa" /> : (
+          {crm === null ? <Esqueleto tipo="faixa" /> : crm === false ? (
+            <p className="mudo">Sem negociação de pré-vendas no período.</p>
+          ) : (
             <div className="faixa">
               <div>
                 <div className="rotulo">Leads captados</div>

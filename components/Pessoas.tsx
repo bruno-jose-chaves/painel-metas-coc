@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { num, dataCurta } from "@/lib/formato";
+import Telefone from "@/components/Telefone";
 
 // Gaveta de gente.
 //
@@ -114,7 +115,7 @@ export default function Pessoas({
                         )}
                         {p.email && <div className="ids">{p.email}</div>}
                       </td>
-                      <td className="num">{p.telefone ?? "-"}</td>
+                      <td><Telefone t={p.telefone} /></td>
                       <td className="mudo">
                         {p.onde ?? p.atendente ?? "-"}
                         {p.conversas && p.conversas > 1 ? (

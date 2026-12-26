@@ -42,7 +42,11 @@ export default function Curva({
   if (n === 0) return <p className="mudo">Sem dados no período.</p>;
 
   const todos = series.flatMap((s) => s.pontos).filter((v): v is number => v != null);
-  const topo = Math.max(1, ...todos);
+  // Topo arredondado para um número redondo: o eixo mostrava 0, 88 e 175,
+  // que ninguém lê de relance. Com topo 200 as marcas viram 0, 100 e 200.
+  const bruto = Math.max(1, ...todos);
+  const ordem = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const topo = ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((f) => f * ordem).find((v) => v >= bruto) ?? bruto);
   const escala = (v: number) => alt - B - ((alt - T - B) * v) / topo;
   const passo = n > 1 ? (larg - L - R) / (n - 1) : 0;
   const x = (i: number) => L + i * passo;
@@ -79,7 +83,11 @@ export default function Curva({
           ))}
           {rotulos.map((r, i) =>
             i % cadaRotulo === 0 ? (
-              <text key={i} x={x(i)} y={alt - 9} textAnchor="middle" className="eixo" fill={COR.cinza}>
+              // O último rótulo centrado na ponta passava da borda e aparecia cortado
+              // ("30/0"). As pontas ancoram para dentro do gráfico.
+              <text key={i} x={x(i)} y={alt - 9}
+                textAnchor={n > 1 && i === n - 1 ? "end" : n > 1 && i === 0 ? "start" : "middle"}
+                className="eixo" fill={COR.cinza}>
                 {r}
               </text>
             ) : null

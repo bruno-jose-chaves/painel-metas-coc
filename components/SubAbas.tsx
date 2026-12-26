@@ -69,7 +69,9 @@ export default function SubAbas({
 
   return (
     <div className="subnav-caixa">
-      <nav className="subnav" ref={nav}>
+      {/* Uma aba só não é escolha: quem é leitor via um botão solitário "Resumo"
+          sobre a tela, que parecia clicável e não levava a lugar nenhum. */}
+      {abas.length > 1 && <nav className="subnav" ref={nav}>
         {abas.map((a) => (
           <button
             key={a.id}
@@ -83,7 +85,7 @@ export default function SubAbas({
             )}
           </button>
         ))}
-      </nav>
+      </nav>}
       {descricao && <p className="subnav-oque">{descricao}</p>}
     </div>
   );

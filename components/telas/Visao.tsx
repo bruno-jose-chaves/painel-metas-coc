@@ -483,7 +483,6 @@ export default function Visao() {
                   <th className="n">Média 7 dias úteis</th>
                   <th className="n">Precisa por dia útil</th>
                   <th className="n">Faltam</th>
-                  <th className="n">Dias úteis</th>
                   <th>No ritmo das últimas semanas</th>
                 </tr>
               </thead>
@@ -513,8 +512,14 @@ export default function Visao() {
                         <div className="mini"><i style={{ width: `${Math.min(cob ?? 0, 1.5) / 1.5 * 100}%` }} /></div>
                         <div className="rotulo num">{cob == null ? "-" : num(cob) + "x o necessário"}</div>
                       </td>
-                      <td className="n"><b>{num(r.falta)}</b></td>
-                      <td className="n">{num(r.dias_uteis_restantes ?? r.dias_restantes)}<div className="rotulo">{num(r.dias_restantes)} corridos</div></td>
+                      {/* Faltam e dias úteis eram duas colunas, e a última coluna
+                          da tabela ficava cortada mesmo no notebook. A pergunta é
+                          uma só: quanto falta e em quanto tempo. */}
+                      <td className="n">
+                        <b>{num(r.falta)}</b>
+                        <div className="rotulo">em {num(r.dias_uteis_restantes ?? r.dias_restantes)} dias úteis</div>
+                        <div className="rotulo">{num(r.dias_restantes)} corridos</div>
+                      </td>
                       <td>
                         <span className={"selo " + (cobre ? "no_ritmo" : "atras")}>
                           {cobre ? "entrega a meta" : "falta " + num(r.falta - entrega)}
@@ -537,7 +542,6 @@ export default function Visao() {
                   <td className="n">{num(ritmoFiltrado.reduce((s, r) => s + Number(r.media_7), 0).toFixed(2))}</td>
                   <td className="n">{num(ritmoFiltrado.reduce((s, r) => s + Number(r.necessario_dia ?? 0), 0).toFixed(2))}</td>
                   <td className="n">{num(ritmoFiltrado.reduce((s, r) => s + Number(r.falta), 0))}</td>
-                  <td />
                   <td className="n">{num(ritmoFiltrado.reduce((s, r) => s + Number(r.projecao_restante), 0))} alunos</td>
                 </tr>
               </tfoot>

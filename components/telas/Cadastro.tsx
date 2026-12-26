@@ -333,7 +333,12 @@ export default function Cadastro({ admin }: { admin: boolean }) {
           <thead><tr><th>Nome</th><th>Produto</th><th>Venda</th><th className="n">Meta ativa</th><th>Situação</th></tr></thead>
           <tbody>
             {lista.map((x) => (
-              <tr key={x.id}>
+              // A lista era só leitura: para editar, era preciso achar a mesma
+              // campanha no seletor lá em cima. Agora a linha abre a campanha.
+              <tr key={x.id} className={"abre" + (sel === x.id ? " selecionada" : "")} tabIndex={0}
+                title="Abrir esta campanha para editar"
+                onClick={() => { abrir(x.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { abrir(x.id); window.scrollTo({ top: 0, behavior: "smooth" }); } }}>
                 <td><b>{x.nome}</b><div className="rotulo">{x.id}</div></td>
                 <td className="mudo">{produtos.find((p) => p.id === x.produto_id)?.nome ?? x.produto_id}</td>
                 <td className="num">{dataCurta(x.inicio)} a {dataCurta(x.fim)}</td>
